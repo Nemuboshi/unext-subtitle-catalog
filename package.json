@@ -1,0 +1,20 @@
+{
+  "name": "unext-subtitle-catalog",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test tests/core.test.ts",
+    "build:client": "esbuild src/client.ts --bundle --minify --format=iife --outfile=build/client.js",
+    "sync": "npm run build:client && tsx src/sync.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2"
+  }
+}

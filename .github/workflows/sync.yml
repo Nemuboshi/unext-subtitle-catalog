@@ -1,0 +1,120 @@
+name: Sync catalog
+
+on:
+  schedule:
+    - cron: "0 18 * * 1-6"
+    - cron: "0 18 * * 0"
+  workflow_dispatch:
+    inputs:
+      full:
+        description: Force a full crawl
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: unext-catalog-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+
+      - name: Configure crawl
+        id: config
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            full="${{ inputs.full }}"
+          elif [ "${{ github.event.schedule }}" = "0 18 * * 0" ]; then
+            full="true"
+          else
+            full="false"
+          fi
+          repo="${GITHUB_REPOSITORY#*/}"
+          if [[ "$repo" == *.github.io ]]; then
+            base_path="/"
+          else
+            base_path="/$repo/"
+          fi
+          echo "full=$full" >> "$GITHUB_OUTPUT"
+          echo "base_path=$base_path" >> "$GITHUB_OUTPUT"
+
+      - name: Restore previous snapshot
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          if gh release view data-latest --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release download data-latest \
+              --repo "$GITHUB_REPOSITORY" \
+              --pattern snapshot.json \
+              --dir data \
+              --clobber
+          fi
+
+      - name: Crawl and render
+        id: sync
+        env:
+          FULL_SYNC: ${{ steps.config.outputs.full }}
+          BASE_PATH: ${{ steps.config.outputs.base_path }}
+          CONCURRENCY: 2
+        run: npm run sync
+
+      - name: Update snapshot release
+        if: steps.sync.outputs.changed == 'true' || steps.sync.outputs.baseline == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          if ! gh release view data-latest --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create data-latest data/snapshot.json \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "Catalog snapshot" \
+              --notes "Rolling snapshot of the U-NEXT subtitle catalog." \
+              --prerelease
+          fi
+          gh release upload data-latest data/snapshot.json \
+            --repo "$GITHUB_REPOSITORY" \
+            --clobber
+
+      - name: Commit daily diff
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ -d data/changes ]; then
+            git add data/changes
+            if ! git diff --cached --quiet; then
+              git commit -m "data: update catalog changes"
+              git pull --rebase origin main
+              git push origin main
+            fi
+          fi
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+      - id: deployment
+        uses: actions/deploy-pages@v4
