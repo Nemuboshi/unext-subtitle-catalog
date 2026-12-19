@@ -5,11 +5,12 @@
   "engines": {
     "node": ">=24"
   },
+  "packageManager": "pnpm@12.16.1",
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test tests/core.test.ts",
     "build:client": "esbuild src/client.ts --bundle --minify --format=iife --outfile=build/client.js",
-    "sync": "npm run build:client && tsx src/sync.ts"
+    "sync": "pnpm run build:client && tsx src/sync.ts"
   },
   "devDependencies": {
     "@types/node": "^24.19.5",

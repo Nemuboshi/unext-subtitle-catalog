@@ -157,7 +157,8 @@ async function main(): Promise<void> {
     process.env.ALLOW_SHRINK !== "1"
   ) {
     throw new Error(
-      `refusing to shrink snapshot from ${previous.titles.length} to ${crawled.titles.length} titles`,
+      `refusing to shrink snapshot from ${previous.titles.length} ` +
+        `to ${crawled.titles.length} titles`,
     );
   }
   await applyMetadata(crawled.titles, previous);

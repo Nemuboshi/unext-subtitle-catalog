@@ -29,14 +29,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: pnpm/action-setup@v4
+
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-          cache: npm
+          cache: pnpm
 
-      - run: npm ci
-      - run: npm run typecheck
-      - run: npm test
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run typecheck
+      - run: pnpm test
 
       - name: Configure crawl
         id: config
@@ -77,7 +79,7 @@ jobs:
           FULL_SYNC: ${{ steps.config.outputs.full }}
           BASE_PATH: ${{ steps.config.outputs.base_path }}
           CONCURRENCY: 1
-        run: npm run sync
+        run: pnpm run sync
 
       - name: Update snapshot release
         if: steps.sync.outputs.changed == 'true' || steps.sync.outputs.baseline == 'true'

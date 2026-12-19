@@ -71,11 +71,12 @@ export function renderPageHtml(
   const start = (page - 1) * pageSize;
   const slice = snapshot.titles.slice(start, start + pageSize);
   const updatedDate = snapshot.updatedAt.slice(0, 10);
+  const updatedLabel = `${escapeHtml(updatedDate)} 更新`;
   const pageHref = (target: number) =>
     target <= 1 ? basePath : `${basePath}page/${target}/`;
   const pageTitle = page === 1 ? "字幕作品" : `字幕作品 · 第 ${page} 页`;
-  const genres = [...new Set(snapshot.titles.flatMap((title) => title.genres))].sort((left, right) =>
-    left.localeCompare(right, "ja"),
+  const genres = [...new Set(snapshot.titles.flatMap((title) => title.genres))].sort(
+    (left, right) => left.localeCompare(right, "ja"),
   );
   const genreOptions = genres
     .map(
@@ -88,9 +89,13 @@ export function renderPageHtml(
   const pager =
     totalPages > 1
       ? `<nav class="pager" id="pager" aria-label="分页">` +
-        `<a class="pager-link" id="prev" href="${escapeHtml(pageHref(page - 1))}"${page <= 1 ? " hidden" : ""}>上一页</a>` +
+        `<a class="pager-link" id="prev" href="${escapeHtml(pageHref(page - 1))}"` +
+        `${page <= 1 ? " hidden" : ""}>` +
+        `上一页</a>` +
         `<span class="pager-info" id="page-info">${page} / ${totalPages}</span>` +
-        `<a class="pager-link" id="next" href="${escapeHtml(pageHref(page + 1))}"${page >= totalPages ? " hidden" : ""}>下一页</a>` +
+        `<a class="pager-link" id="next" href="${escapeHtml(pageHref(page + 1))}"` +
+        `${page >= totalPages ? " hidden" : ""}>` +
+        `下一页</a>` +
         `</nav>`
       : `<nav class="pager" id="pager" aria-label="分页" hidden>` +
         `<a class="pager-link" id="prev" href="${escapeHtml(basePath)}" hidden>上一页</a>` +
@@ -114,7 +119,7 @@ export function renderPageHtml(
     <header class="page-header">
       <div>
         <h1><a class="home-link" href="${escapeHtml(basePath)}">字幕作品</a></h1>
-        <p class="meta"><span id="visible-count">${total}</span> 部 · ${escapeHtml(updatedDate)} 更新</p>
+        <p class="meta"><span id="visible-count">${total}</span> 部 · ${updatedLabel}</p>
       </div>
       <div class="controls" role="search">
         <label class="field">

@@ -77,7 +77,9 @@ export async function graphqlRequest<T>(
       lastError = new Error(
         `${operation} -> HTTP ${response.status}${body ? `: ${body}` : ""}`,
       );
-      if (attempt === 4 || (response.status !== 403 && response.status !== 429 && response.status < 500)) {
+      const retryable =
+        response.status === 403 || response.status === 429 || response.status >= 500;
+      if (attempt === 4 || !retryable) {
         break;
       }
       const retryAfter = Number(response.headers.get("retry-after"));
@@ -160,9 +162,7 @@ async function fetchGenreTags(
     if (tags.length === TARGET_TAG_IDS.size) {
       return tags;
     }
-  } catch {
-    // Fall back to the last known genre list when the SSR payload changes.
-  }
+  } catch {}
   return GENRE_FALLBACK;
 }
 

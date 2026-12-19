@@ -1,13 +1,12 @@
 import { mergeGenres } from "./diff.ts";
-import { fetchCategoryPage, normalizeTitle } from "./unext.ts";
 import type { Genre, Snapshot, Title } from "./types.ts";
-import type { RawTitle as UnextRawTitle } from "./unext.ts";
+import { fetchCategoryPage, normalizeTitle, type RawTitle } from "./unext.ts";
 
 type PageFetcher = (
   categoryCode: string,
   page: number,
   sortOrder: "PUBLIC_START_DESC" | "ALPHA_ASC",
-) => Promise<{ titles: UnextRawTitle[]; pages: number }>;
+) => Promise<{ titles: RawTitle[]; pages: number }>;
 
 export type CrawlOptions = {
   full: boolean;
@@ -41,7 +40,6 @@ export async function crawlGenre(
   const firstPageIds: string[] = [];
   let pagesFetched = 0;
   const hasCursor = !options.full && options.cursorIds.size > 0;
-  // shortcut: relies on PUBLIC_START_DESC date order; weekly full sync covers ordering drift.
   const sortOrder: "PUBLIC_START_DESC" | "ALPHA_ASC" = "PUBLIC_START_DESC";
 
   for (let page = 1; ; page += 1) {
