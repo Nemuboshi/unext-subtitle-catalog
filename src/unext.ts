@@ -9,25 +9,16 @@ const CATEGORY_HASH =
 const GENRE_HASH =
   "9a11a09c462c9b564ae4af2cccae044262ccb3ad8a2ca4ac00390b45bae90adf";
 
+const TARGET_TAG_IDS = new Set([
+  "TAG0000000236",
+  "TAG0000000238",
+  "TAG0000000240",
+]);
+
 const GENRE_FALLBACK: { tagId: string; name: string }[] = [
-  { tagId: "TAG0000000237", name: "洋画" },
-  { tagId: "TAG0000000238", name: "邦画" },
-  { tagId: "TAG0000000239", name: "海外ドラマ" },
-  { tagId: "TAG0000000241", name: "韓流・アジア" },
-  { tagId: "TAG0000000240", name: "国内ドラマ" },
   { tagId: "TAG0000000236", name: "アニメ" },
-  { tagId: "TAG0000000242", name: "キッズ" },
-  { tagId: "TAG0000000243", name: "TV番組・エンタメ" },
-  { tagId: "TAG0000012683", name: "報道・スペシャル" },
-  { tagId: "TAG0000012686", name: "音楽・ライブ" },
-  { tagId: "TAG0000000290", name: "舞台・演劇" },
-  { tagId: "TAG0000000292", name: "サッカー" },
-  { tagId: "TAG0000000293", name: "格闘技" },
-  { tagId: "TAG0000000294", name: "ゴルフ" },
-  { tagId: "TAG0000000295", name: "テニス" },
-  { tagId: "TAG0000000297", name: "バレーボール" },
-  { tagId: "TAG0000000291", name: "野球・スポーツ" },
-  { tagId: "TAG0000015000", name: "その他" },
+  { tagId: "TAG0000000238", name: "邦画" },
+  { tagId: "TAG0000000240", name: "国内ドラマ" },
 ];
 
 export type RawTitle = {
@@ -149,7 +140,11 @@ async function fetchGenreTags(
         const menu = state[ref.__ref ?? ""] as
           | { id?: unknown; name?: unknown }
           | undefined;
-        if (typeof menu?.id !== "string" || seen.has(menu.id)) {
+        if (
+          typeof menu?.id !== "string" ||
+          !TARGET_TAG_IDS.has(menu.id) ||
+          seen.has(menu.id)
+        ) {
           continue;
         }
         seen.add(menu.id);
@@ -160,7 +155,7 @@ async function fetchGenreTags(
       }
     }
 
-    if (tags.length >= 10) {
+    if (tags.length === TARGET_TAG_IDS.size) {
       return tags;
     }
   } catch {
