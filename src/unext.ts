@@ -71,11 +71,11 @@ export async function graphqlRequest<T>(
         },
         signal: AbortSignal.timeout(20_000),
       });
-      if (response.status === 429 || response.status >= 500) {
-        throw new Error(`${operation} -> HTTP ${response.status}`);
-      }
       if (!response.ok) {
-        throw new Error(`${operation} -> HTTP ${response.status}`);
+        const body = (await response.text()).replace(/\s+/g, " ").trim().slice(0, 240);
+        throw new Error(
+          `${operation} -> HTTP ${response.status}${body ? `: ${body}` : ""}`,
+        );
       }
       const json = (await response.json()) as GraphqlResponse<T>;
       if (json.errors?.length) {
