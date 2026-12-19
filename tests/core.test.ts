@@ -7,7 +7,7 @@ import { crawlGenre } from "../src/crawl.ts";
 import { diffSnapshots, mergeGenres } from "../src/diff.ts";
 import { escapeHtml, renderSite, thumbUrl } from "../src/render.ts";
 import type { Genre, Snapshot, Title } from "../src/types.ts";
-import { normalizeTitle, type RawTitle } from "../src/unext.ts";
+import { graphqlRequest, normalizeTitle, type RawTitle } from "../src/unext.ts";
 
 function title(id: string, name = id): Title {
   return {
@@ -49,6 +49,20 @@ test("normalizeTitle keeps only subtitle-track titles with a valid SID", () => {
     ),
     null,
   );
+});
+
+test("graphqlRequest retries a rate-limited response", async () => {
+  const responses = [
+    new Response("blocked", { status: 403, headers: { "retry-after": "0" } }),
+    new Response(JSON.stringify({ data: { ok: true } }), { status: 200 }),
+  ];
+  let calls = 0;
+  const fakeFetch: typeof fetch = async () => responses[calls++]!;
+
+  const data = await graphqlRequest<{ ok: boolean }>("Test", {}, "hash", fakeFetch);
+
+  assert.equal(calls, 2);
+  assert.deepEqual(data, { ok: true });
 });
 
 test("diffSnapshots reports added, removed and changed titles", () => {

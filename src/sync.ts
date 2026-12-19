@@ -65,7 +65,7 @@ async function main(): Promise<void> {
   const maxPagesPerGenre =
     Number.isInteger(maxPagesRaw) && maxPagesRaw > 0 ? maxPagesRaw : undefined;
   const concurrencyRaw = Number(process.env.CONCURRENCY ?? "");
-  const concurrency = Number.isInteger(concurrencyRaw) && concurrencyRaw > 0 ? concurrencyRaw : 2;
+  const concurrency = Number.isInteger(concurrencyRaw) && concurrencyRaw > 0 ? concurrencyRaw : 1;
 
   const previous = await readSnapshot(snapshotFile);
   const full = forceFull || !previous;
@@ -75,7 +75,7 @@ async function main(): Promise<void> {
     previous,
     maxPagesPerGenre,
     concurrency,
-    delayMs: 180,
+    delayMs: 1200,
   });
 
   if (!maxPagesPerGenre && crawled.titles.length === 0) {

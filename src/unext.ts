@@ -60,8 +60,9 @@ export async function graphqlRequest<T>(
 
   let lastError: unknown;
   for (let attempt = 1; attempt <= 4; attempt += 1) {
+    let response: Response;
     try {
-      const response = await fetchImpl(url, {
+      response = await fetchImpl(url, {
         method: "GET",
         headers: {
           "apollographql-client-name": "cosmo",
@@ -71,12 +72,32 @@ export async function graphqlRequest<T>(
         },
         signal: AbortSignal.timeout(20_000),
       });
-      if (!response.ok) {
-        const body = (await response.text()).replace(/\s+/g, " ").trim().slice(0, 240);
-        throw new Error(
-          `${operation} -> HTTP ${response.status}${body ? `: ${body}` : ""}`,
-        );
+    } catch (error) {
+      lastError = error;
+      if (attempt < 4) {
+        await sleep(400 * 2 ** (attempt - 1));
       }
+      continue;
+    }
+    if (!response.ok) {
+      const body = (await response.text()).replace(/\s+/g, " ").trim().slice(0, 240);
+      lastError = new Error(
+        `${operation} -> HTTP ${response.status}${body ? `: ${body}` : ""}`,
+      );
+      if (attempt === 4 || (response.status !== 403 && response.status !== 429 && response.status < 500)) {
+        break;
+      }
+      const retryAfter = Number(response.headers.get("retry-after"));
+      const waitMs =
+        Number.isFinite(retryAfter) && retryAfter >= 0
+          ? retryAfter * 1000
+          : response.status === 403 || response.status === 429
+            ? 60_000
+            : 400 * 2 ** (attempt - 1);
+      await sleep(waitMs);
+      continue;
+    }
+    try {
       const json = (await response.json()) as GraphqlResponse<T>;
       if (json.errors?.length) {
         throw new Error(`${operation}: ${json.errors[0]?.message ?? "GraphQL error"}`);
@@ -87,10 +108,9 @@ export async function graphqlRequest<T>(
       return json.data;
     } catch (error) {
       lastError = error;
-      if (attempt === 4) {
-        break;
+      if (attempt < 4) {
+        await sleep(400 * 2 ** (attempt - 1));
       }
-      await sleep(400 * 2 ** (attempt - 1));
     }
   }
   throw lastError instanceof Error ? lastError : new Error(String(lastError));

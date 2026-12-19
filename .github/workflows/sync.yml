@@ -76,7 +76,7 @@ jobs:
         env:
           FULL_SYNC: ${{ steps.config.outputs.full }}
           BASE_PATH: ${{ steps.config.outputs.base_path }}
-          CONCURRENCY: 2
+          CONCURRENCY: 1
         run: npm run sync
 
       - name: Update snapshot release
