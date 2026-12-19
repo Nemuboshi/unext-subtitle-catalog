@@ -3,6 +3,9 @@ export type Title = {
   title: string;
   thumbnail: string;
   genres: string[];
+  productionYear: number | null;
+  publicStartDate: string | null;
+  metaFetched: boolean;
 };
 
 export type Snapshot = {

@@ -3,11 +3,18 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { filterCatalog, type CompactTitle } from "../src/catalog.ts";
 import { crawlGenre } from "../src/crawl.ts";
 import { diffSnapshots, mergeGenres } from "../src/diff.ts";
 import { escapeHtml, renderSite, thumbUrl } from "../src/render.ts";
 import type { Genre, Snapshot, Title } from "../src/types.ts";
-import { graphqlRequest, normalizeTitle, type RawTitle } from "../src/unext.ts";
+import {
+  fetchTitleMeta,
+  graphqlRequest,
+  normalizeTitle,
+  parseTitleMeta,
+  type RawTitle,
+} from "../src/unext.ts";
 
 function title(id: string, name = id): Title {
   return {
@@ -15,6 +22,9 @@ function title(id: string, name = id): Title {
     title: name,
     thumbnail: `https://imgc.nxtv.jp/img/info/tit/${id}.png`,
     genres: ["アニメ"],
+    productionYear: 2024,
+    publicStartDate: "2024-01-01T00:00:00.000Z",
+    metaFetched: true,
   };
 }
 
@@ -33,6 +43,9 @@ test("normalizeTitle keeps only subtitle-track titles with a valid SID", () => {
     title: "作品名",
     thumbnail: "https://imgc.nxtv.jp/img/info/tit/a.png",
     genres: ["アニメ"],
+    productionYear: null,
+    publicStartDate: null,
+    metaFetched: false,
   });
 
   assert.equal(
@@ -63,6 +76,68 @@ test("graphqlRequest retries a rate-limited response", async () => {
 
   assert.equal(calls, 2);
   assert.deepEqual(data, { ok: true });
+});
+
+test("fetchTitleMeta parses production year and public start date", async () => {
+  const fakeFetch: typeof fetch = async (input) => {
+    const url = new URL(String(input));
+    assert.equal(url.searchParams.get("operationName"), "cosmo_getVideoTitle");
+    return new Response(
+      JSON.stringify({
+        data: {
+          webfront_title_stage: {
+            productionYear: "2026",
+            publicStartDate: "2026-08-12T03:00:00.000Z",
+          },
+        },
+      }),
+      { status: 200 },
+    );
+  };
+
+  const meta = await fetchTitleMeta("SID0312128", fakeFetch);
+  assert.deepEqual(meta, {
+    productionYear: 2026,
+    publicStartDate: "2026-08-12T03:00:00.000Z",
+  });
+  assert.deepEqual(parseTitleMeta({ productionYear: "bad", publicStartDate: "bad" }), {
+    productionYear: null,
+    publicStartDate: null,
+  });
+});
+
+test("filterCatalog filters genres and sorts by year and public start", () => {
+  const rows: CompactTitle[] = [
+    ["SID1", "B", "", ["邦画"], 2020, Date.parse("2024-01-01T00:00:00Z")],
+    ["SID2", "A", "", ["アニメ"], 2024, Date.parse("2023-01-01T00:00:00Z")],
+    ["SID3", "C", "", ["アニメ", "邦画"], null, null],
+    ["SID4", "D", "", ["国内ドラマ"], 2022, Date.parse("2025-01-01T00:00:00Z")],
+  ];
+
+  assert.deepEqual(
+    filterCatalog(rows, { genre: "アニメ" }).map((row) => row[0]),
+    ["SID2", "SID3"],
+  );
+  assert.deepEqual(
+    filterCatalog(rows, { sort: "year-desc" }).map((row) => row[0]),
+    ["SID2", "SID4", "SID1", "SID3"],
+  );
+  assert.deepEqual(
+    filterCatalog(rows, { sort: "year-asc" }).map((row) => row[0]),
+    ["SID1", "SID4", "SID2", "SID3"],
+  );
+  assert.deepEqual(
+    filterCatalog(rows, { sort: "public-desc" }).map((row) => row[0]),
+    ["SID4", "SID1", "SID2", "SID3"],
+  );
+  assert.deepEqual(
+    filterCatalog(rows, { sort: "public-asc" }).map((row) => row[0]),
+    ["SID2", "SID1", "SID4", "SID3"],
+  );
+  assert.deepEqual(
+    filterCatalog(rows, { query: "sid4" }).map((row) => row[0]),
+    ["SID4"],
+  );
 });
 
 test("diffSnapshots reports added, removed and changed titles", () => {
@@ -149,6 +224,10 @@ test("renderSite escapes titles and writes paginated pages and index", async () 
     assert.match(index, /https:\/\/video\.unext\.jp\/title\/SID2/);
     assert.match(index, /href="\/catalog\/page\/2\/"/);
     assert.match(index, /\/catalog\/assets\/style\.css/);
+    assert.match(index, /<select id="genre">/);
+    assert.match(index, /<option value="アニメ">アニメ<\/option>/);
+    assert.match(index, /<option value="year-desc">/);
+    assert.match(index, /<option value="public-desc">/);
 
     const page2 = await readFile(join(outDir, "page", "2", "index.html"), "utf8");
     assert.match(page2, /No image/);
@@ -159,6 +238,9 @@ test("renderSite escapes titles and writes paginated pages and index", async () 
     assert.equal(data.length, 2);
     assert.equal(data[0][0], "SID2");
     assert.match(data[0][2], /p=W200/);
+    assert.deepEqual(data[0][3], ["アニメ"]);
+    assert.equal(data[0][4], 2024);
+    assert.equal(data[0][5], Date.parse("2024-01-01T00:00:00.000Z"));
     assert.equal(escapeHtml(`'\"<>`), "&#39;&quot;&lt;&gt;");
     assert.equal(thumbUrl("https://x/y.png"), "https://x/y.png?f=avif&q=M&p=W200");
   } finally {

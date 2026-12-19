@@ -1,4 +1,5 @@
-type CompactTitle = [id: string, title: string, thumb: string];
+import { filterCatalog, type CompactTitle } from "./catalog.ts";
+
 type CatalogConfig = { basePath: string; pageSize: number };
 
 const config =
@@ -8,6 +9,7 @@ const config =
   };
 const grid = document.getElementById("grid") as HTMLElement | null;
 const search = document.getElementById("search") as HTMLInputElement | null;
+const genre = document.getElementById("genre") as HTMLSelectElement | null;
 const sort = document.getElementById("sort") as HTMLSelectElement | null;
 const visibleCount = document.getElementById("visible-count");
 const empty = document.getElementById("empty");
@@ -16,7 +18,7 @@ const prev = document.getElementById("prev") as HTMLAnchorElement | null;
 const next = document.getElementById("next") as HTMLAnchorElement | null;
 const pageInfo = document.getElementById("page-info");
 
-if (grid && search && sort && visibleCount && empty && pager && prev && next && pageInfo) {
+if (grid && search && genre && sort && visibleCount && empty && pager && prev && next && pageInfo) {
   let index: CompactTitle[] | null = null;
   let loading: Promise<CompactTitle[]> | null = null;
   let clientMode = false;
@@ -38,25 +40,6 @@ if (grid && search && sort && visibleCount && empty && pager && prev && next && 
         });
     }
     return loading;
-  }
-
-  function filterAndSort(data: CompactTitle[]): CompactTitle[] {
-    const query = search!.value.trim().toLowerCase();
-    const list = query
-      ? data.filter(
-          ([id, title]) =>
-            title.toLowerCase().includes(query) || id.toLowerCase().includes(query),
-        )
-      : [...data];
-    const mode = sort!.value;
-    if (mode === "title-asc") {
-      list.sort((left, right) => left[1].localeCompare(right[1], "ja"));
-    } else if (mode === "title-desc") {
-      list.sort((left, right) => right[1].localeCompare(left[1], "ja"));
-    } else if (mode === "id-asc") {
-      list.sort((left, right) => left[0].localeCompare(right[0]));
-    }
-    return list;
   }
 
   function renderResults(): void {
@@ -109,7 +92,11 @@ if (grid && search && sort && visibleCount && empty && pager && prev && next && 
     loadIndex()
       .then((data) => {
         if (seq !== requestSeq) return;
-        results = filterAndSort(data);
+        results = filterCatalog(data, {
+          query: search!.value,
+          genre: genre!.value,
+          sort: sort!.value,
+        });
         resultPage = 1;
         renderResults();
       })
@@ -124,6 +111,7 @@ if (grid && search && sort && visibleCount && empty && pager && prev && next && 
   }
 
   search.addEventListener("input", applyClient);
+  genre.addEventListener("change", applyClient);
   sort.addEventListener("change", applyClient);
 
   prev.addEventListener("click", (event) => {

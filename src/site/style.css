@@ -66,7 +66,9 @@ h1 {
 
 .controls {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-end;
+  justify-content: flex-end;
   gap: 12px;
   min-width: 0;
 }
@@ -206,9 +208,12 @@ input:focus-visible, select:focus-visible {
     align-items: stretch;
     gap: 16px;
   }
-  .controls { width: 100%; }
+  .controls {
+    width: 100%;
+    justify-content: flex-start;
+  }
   .field { flex: 1 1 140px; }
-  .field:first-child { flex: 2 1 200px; }
+  .field:first-child { flex: 1 1 100%; }
   input, select { width: 100%; }
   .grid { padding-top: 18px; gap: 18px 14px; }
 }

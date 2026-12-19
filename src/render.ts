@@ -1,5 +1,6 @@
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
+import type { CompactTitle } from "./catalog.ts";
 import type { Snapshot, Title } from "./types.ts";
 
 export const DEFAULT_PAGE_SIZE = 48;
@@ -73,6 +74,15 @@ export function renderPageHtml(
   const pageHref = (target: number) =>
     target <= 1 ? basePath : `${basePath}page/${target}/`;
   const pageTitle = page === 1 ? "字幕作品" : `字幕作品 · 第 ${page} 页`;
+  const genres = [...new Set(snapshot.titles.flatMap((title) => title.genres))].sort((left, right) =>
+    left.localeCompare(right, "ja"),
+  );
+  const genreOptions = genres
+    .map(
+      (genre) =>
+        `<option value="${escapeHtml(genre)}">${escapeHtml(genre)}</option>`,
+    )
+    .join("");
 
   const cards = slice.map(cardHtml).join("");
   const pager =
@@ -112,9 +122,19 @@ export function renderPageHtml(
           <input id="search" type="search" placeholder="标题或 SID" autocomplete="off">
         </label>
         <label class="field">
+          <span>分类</span>
+          <select id="genre">
+            <option value="all">全部</option>${genreOptions}
+          </select>
+        </label>
+        <label class="field">
           <span>排序</span>
           <select id="sort">
             <option value="default">默认顺序</option>
+            <option value="public-desc">上架：新 → 旧</option>
+            <option value="public-asc">上架：旧 → 新</option>
+            <option value="year-desc">作品年份：新 → 旧</option>
+            <option value="year-asc">作品年份：旧 → 新</option>
             <option value="title-asc">标题 A → Z</option>
             <option value="title-desc">标题 Z → A</option>
             <option value="id-asc">SID 升序</option>
@@ -162,11 +182,17 @@ export async function renderSite(
     await writeFile(file, html);
   }
 
-  const index = snapshot.titles.map((title) => [
-    title.id,
-    title.title,
-    thumbUrl(title.thumbnail),
-  ]);
+  const index: CompactTitle[] = snapshot.titles.map((title) => {
+    const publicStart = title.publicStartDate ? Date.parse(title.publicStartDate) : Number.NaN;
+    return [
+      title.id,
+      title.title,
+      thumbUrl(title.thumbnail),
+      title.genres,
+      title.productionYear,
+      Number.isFinite(publicStart) ? publicStart : null,
+    ];
+  });
   await writeFile(join(target, "data", "titles.json"), JSON.stringify(index));
   await writeFile(join(target, "assets", "style.css"), assets.css);
   await writeFile(join(target, "assets", "app.js"), assets.js);

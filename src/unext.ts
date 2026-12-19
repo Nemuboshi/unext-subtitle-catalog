@@ -8,6 +8,8 @@ const CATEGORY_HASH =
   "95f198fd95eaefd8b5928aa87ba660514eb3d804a3fdd0333d2b486a44dc9630";
 const GENRE_HASH =
   "9a11a09c462c9b564ae4af2cccae044262ccb3ad8a2ca4ac00390b45bae90adf";
+const TITLE_HASH =
+  "33defdf169a4635dc86934f249d86581f51386cc18edef137d0b3f294b86dd5d";
 
 const TARGET_TAG_IDS = new Set([
   "TAG0000000236",
@@ -224,6 +226,37 @@ export async function fetchCategoryPage(
   };
 }
 
+export function parseTitleMeta(raw: {
+  productionYear?: unknown;
+  publicStartDate?: unknown;
+}): Pick<Title, "productionYear" | "publicStartDate"> {
+  const yearRaw =
+    typeof raw.productionYear === "number"
+      ? raw.productionYear
+      : Number.parseInt(String(raw.productionYear ?? ""), 10);
+  const productionYear =
+    Number.isInteger(yearRaw) && yearRaw >= 1800 && yearRaw <= 3000 ? yearRaw : null;
+
+  const dateRaw = typeof raw.publicStartDate === "string" ? raw.publicStartDate.trim() : "";
+  const dateMs = Date.parse(dateRaw);
+  const publicStartDate = Number.isFinite(dateMs) ? new Date(dateMs).toISOString() : null;
+
+  return { productionYear, publicStartDate };
+}
+
+export async function fetchTitleMeta(
+  id: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<Pick<Title, "productionYear" | "publicStartDate">> {
+  const data = await graphqlRequest<{
+    webfront_title_stage?: {
+      productionYear?: unknown;
+      publicStartDate?: unknown;
+    };
+  }>("cosmo_getVideoTitle", { code: id }, TITLE_HASH, fetchImpl);
+  return parseTitleMeta(data.webfront_title_stage ?? {});
+}
+
 export function normalizeTitle(raw: RawTitle, genreName: string): Title | null {
   if (raw.hasSubtitleTrack !== true) {
     return null;
@@ -254,5 +287,13 @@ export function normalizeTitle(raw: RawTitle, genreName: string): Title | null {
     }
   }
 
-  return { id, title, thumbnail, genres: [genreName] };
+  return {
+    id,
+    title,
+    thumbnail,
+    genres: [genreName],
+    productionYear: null,
+    publicStartDate: null,
+    metaFetched: false,
+  };
 }
