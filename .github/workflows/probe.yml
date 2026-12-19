@@ -1,0 +1,27 @@
+name: Probe U-NEXT
+
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check API reachability
+        shell: bash
+        run: |
+          headers=(
+            -H "apollographql-client-name: cosmo"
+            -H "apollographql-client-version: v133.2-prod-4d6a6e4"
+            -H "content-type: application/json"
+            -H "x-apollo-operation-name: cosmo_VideoCategory"
+          )
+          url='https://cc.unext.jp/?operationName=cosmo_VideoCategory&variables=%7B%22categoryCode%22%3A%22MNU0013135%22%2C%22filterSaleType%22%3Anull%2C%22sortOrder%22%3A%22PUBLIC_START_DESC%22%2C%22page%22%3A1%7D&extensions=%7B%22persistedQuery%22%3A%7B%22version%22%3A1%2C%22sha256Hash%22%3A%2295f198fd95eaefd8b5928aa87ba660514eb3d804a3fdd0333d2b486a44dc9630%22%7D%7D'
+          echo "home: $(curl -sS -o /tmp/home -w '%{http_code} %{time_total}s' https://video.unext.jp/)"
+          echo "category: $(curl -sS -o /tmp/cat -w '%{http_code} %{time_total}s' "$url" "${headers[@]}")"
+          head -c 300 /tmp/cat; echo
+          echo "burst:"
+          for i in 1 2 3 4 5; do
+            echo "attempt $i: $(curl -sS -o /tmp/cat -w '%{http_code} %{time_total}s' "$url" "${headers[@]}")"
+            sleep 2
+          done
