@@ -1,0 +1,29 @@
+{
+  "date": "2026-12-21",
+  "added": [
+    {
+      "id": "SID0322436",
+      "title": "ヴァージン・パンク Clockwork Girl",
+      "thumbnail": "https://imgc.nxtv.jp/img/info/tit/00322/SID0322436.png",
+      "genres": [
+        "アニメ"
+      ],
+      "productionYear": 2025,
+      "publicStartDate": "2026-11-01T03:00:00.000Z",
+      "metaFetched": true
+    },
+    {
+      "id": "SID0305848",
+      "title": "無自覚聖女は今日も無意識に力を垂れ流す",
+      "thumbnail": "https://imgc.nxtv.jp/img/info/tit/00305/SID0305848.png",
+      "genres": [
+        "アニメ"
+      ],
+      "productionYear": 2026,
+      "publicStartDate": "2026-06-30T13:30:00.000Z",
+      "metaFetched": true
+    }
+  ],
+  "removed": [],
+  "changed": []
+}
